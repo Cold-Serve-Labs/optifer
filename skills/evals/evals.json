@@ -1,0 +1,200 @@
+{
+  "optifer": {
+    "positive": [
+      {
+        "id": "EVAL-ROOT-POS-01",
+        "prompt": "Our local Strix Halo gfx1151 decode sits at 61% of the 256 GB/s LPDDR5X ceiling with turbo6 KV and DFlash2 speculative decoding; compute the round roofline, check dead ends, and guide our optimization loop end to end.",
+        "expected_route": "SKILL.md -> playbooks/situation_card.md -> scripts/ceiling_calc.py -> scripts/optifer.py dead-ends",
+        "rationale": "Full-lifecycle local UMA inference physics orchestration across roofline, dead-end check, kernel tuning, and gates."
+      },
+      {
+        "id": "EVAL-ROOT-POS-02",
+        "prompt": "Query Optifer for grounded rules and measured dead ends on Hadamard-rotated KV compression (turbo6) and single-bus MoE speculative verify before changing our serving engine.",
+        "expected_route": "SKILL.md -> scripts/optifer.py search/dead-ends --scope kv_codec,spec_decode,moe",
+        "rationale": "Direct L0-L3 SQLite FTS5 knowledge retrieval and negative-result lookup."
+      },
+      {
+        "id": "EVAL-ROOT-POS-03",
+        "prompt": "Audit our local inference deployment from UMA memory residency and thermal safety through custom decode kernels, ABBA verification, and bit-exact KLD gating.",
+        "expected_route": "SKILL.md -> optifer-preflight + optifer-kernel + optifer-serve-gate",
+        "rationale": "End-to-end orchestration spanning all three focused Optifer sub-skills."
+      },
+      {
+        "id": "EVAL-ROOT-POS-04",
+        "prompt": "Our Apple Silicon MLX inference port is slower than expected with quantized KV cache; check which Optifer laws carry over and what changes on Metal.",
+        "expected_route": "SKILL.md -> hardware/apple_silicon_uma.md -> scripts/optifer.py search --scope apple_metal_uma",
+        "rationale": "Hardware-diff portability routing under T2:HW_DIFF."
+      }
+    ],
+    "negative": [
+      {
+        "id": "EVAL-ROOT-NEG-01",
+        "prompt": "Sweep stock vLLM CLI flags (--max-num-batched-tokens, --gpu-memory-utilization, --enable-chunked-prefill) on an A100 server to improve QPS without editing kernels.",
+        "expected_route": "external:sybil-solutions/inference-optimisation-skill",
+        "rationale": "Generic stock-engine server flag hill-climbing belongs to sybil, not Optifer."
+      },
+      {
+        "id": "EVAL-ROOT-NEG-02",
+        "prompt": "Tune multi-GPU PCIe CPU-RAM expert offload for a 671B MoE across four discrete RTX 3090 cards.",
+        "expected_route": "external:alesha-pro/inference-optimization-playbook",
+        "rationale": "Discrete multi-3090 PCIe RAM-offload MoE playbooks belong to alesha-pro, outside Optifer's resident UMA scope."
+      },
+      {
+        "id": "EVAL-ROOT-NEG-03",
+        "prompt": "Set up 8-node FSDP2 distributed SFT and GRPO RLVR training with PyTorch and LoRA adapters.",
+        "expected_route": "none:post-training-rl-cookbook",
+        "rationale": "Multi-node FSDP training and post-training weight updates are outside local inference physics."
+      },
+      {
+        "id": "EVAL-ROOT-NEG-04",
+        "prompt": "Install ROCm 7.2 drivers, rocm-doctor, and configure DKMS kernel modules on a fresh Ubuntu machine.",
+        "expected_route": "external:amd/skills",
+        "rationale": "Vendor driver and tool installation wrappers belong to amd/skills."
+      }
+    ]
+  },
+  "optifer-preflight": {
+    "positive": [
+      {
+        "id": "EVAL-PREFLIGHT-POS-01",
+        "prompt": "Before editing any kernel, calculate our 256 GB/s DRAM byte floor, last-round workgroup fill, and MoE active-expert union budget for 32K context with turbo6 KV.",
+        "expected_route": "skills/optifer-preflight/SKILL.md -> scripts/ceiling_calc.py",
+        "rationale": "Direct hardware roofline, byte floor, and launch-fill calibration before tuning."
+      },
+      {
+        "id": "EVAL-PREFLIGHT-POS-02",
+        "prompt": "Run a read-only Linux UMA preflight probe to verify GTT memory residency, check if die temperature is below the 90 C caution / 95 C abort cliff, inspect klog, and detect ROCm host CPU spinners.",
+        "expected_route": "skills/optifer-preflight/SKILL.md -> scripts/check_uma_env.py",
+        "rationale": "Direct UMA memory, thermal, klog, and spinner preflight audit."
+      },
+      {
+        "id": "EVAL-PREFLIGHT-POS-03",
+        "prompt": "Fill out the Optifer Situation Card, check whether Quiet or Balanced power profile should be our baseline, and lock our fresh-process ABBA parity manifest.",
+        "expected_route": "skills/optifer-preflight/SKILL.md -> playbooks/situation_card.md",
+        "rationale": "Situation Card tagging, TDP baseline hygiene, and ABBA baseline lock."
+      },
+      {
+        "id": "EVAL-PREFLIGHT-POS-04",
+        "prompt": "We measured 204 GB/s with a simple copy loop and quoted efficiency against 253.4 GB/s; audit our ceiling denominator and pure-read calibration before starting optimization.",
+        "expected_route": "skills/optifer-preflight/SKILL.md -> OPT-01 + OPT-02 + DEAD-05 + DEAD-06",
+        "rationale": "Fixing naive pure-read and 99%-line denominator errors at preflight."
+      }
+    ],
+    "negative": [
+      {
+        "id": "EVAL-PREFLIGHT-NEG-01",
+        "prompt": "Our custom IQ4_XS HIP kernel spilled to 256 VGPRs and dropped to 5 waves/SIMD; refactor the inner loop and LDS layout to restore 16-wave occupancy.",
+        "expected_route": "skills/optifer-kernel/SKILL.md",
+        "rationale": "Active GPU kernel register/LDS optimization belongs to optifer-kernel, not preflight."
+      },
+      {
+        "id": "EVAL-PREFLIGHT-NEG-02",
+        "prompt": "We finished building our candidate binary and collected 10 ABBA pairs plus teacher-forced KLD logits; run the final deploy gate and decide DEPLOY vs REJECT.",
+        "expected_route": "skills/optifer-serve-gate/SKILL.md",
+        "rationale": "Final ABBA/KLD release sign-off belongs to optifer-serve-gate."
+      },
+      {
+        "id": "EVAL-PREFLIGHT-NEG-03",
+        "prompt": "Sweep vLLM --max-num-seqs and --kv-cache-dtype flags across a multi-3090 PCIe offload rig.",
+        "expected_route": "external:sybil-and-alesha-pro",
+        "rationale": "Stock vLLM flag sweeping and multi-3090 PCIe offload are outside Optifer."
+      }
+    ]
+  },
+  "optifer-kernel": {
+    "positive": [
+      {
+        "id": "EVAL-KERNEL-POS-01",
+        "prompt": "Profile our served gfx1151 decode binary using AMD_SERIALIZE_KERNEL=3 and removal screening, then check last-round workgroup fill before modifying our quantized GEMV inner loop.",
+        "expected_route": "skills/optifer-kernel/SKILL.md -> OPT-47 + OPT-17 + OPT-19",
+        "rationale": "Served-binary profiling without overlap distortion and launch-geometry fill check."
+      },
+      {
+        "id": "EVAL-KERNEL-POS-02",
+        "prompt": "Our turbo6 8-row verify attention reader runs at only 49 GB/s at 32K context; shrink per-CTA LDS footprint to unlock 16-wave WGP occupancy and keep bit-exact FMA softmax.",
+        "expected_route": "skills/optifer-kernel/SKILL.md -> OPT-25 + OPT-50 + playbooks/triage/T1_decode_below_ceiling.md",
+        "rationale": "LDS-bound rotated-KV attention kernel optimization."
+      },
+      {
+        "id": "EVAL-KERNEL-POS-03",
+        "prompt": "Repack Q5_K and IQ3_S decode weights into coalesced SN layout at load time, verify __builtin_amdgcn_sudot4 zero-spill occupancy, and check signed-zero -0.0 FP16 tail contraction.",
+        "expected_route": "skills/optifer-kernel/SKILL.md -> OPT-18 + OPT-49 + OPT-16",
+        "rationale": "Weight repacking (SN), native gfx1151 dot instructions, and signed-zero ISA parity."
+      },
+      {
+        "id": "EVAL-KERNEL-POS-04",
+        "prompt": "Add nontemporal cache-bypassing loads and stores to our GDN recurrent state kernel so dirty lines stop evicting downstream GEMV weights from the 32 MB MALL.",
+        "expected_route": "skills/optifer-kernel/SKILL.md -> OPT-28 + OPT-50",
+        "rationale": "MALL cache hygiene for streaming recurrent state kernels."
+      }
+    ],
+    "negative": [
+      {
+        "id": "EVAL-KERNEL-NEG-01",
+        "prompt": "Check whether our 32 GB laptop has enough GTT headroom to load a 14.4 GiB model plus 262K turbo6 KV and verify the laptop fan curve before benchmarking.",
+        "expected_route": "skills/optifer-preflight/SKILL.md",
+        "rationale": "UMA residency and thermal preflight belong to optifer-preflight, not optifer-kernel."
+      },
+      {
+        "id": "EVAL-KERNEL-NEG-02",
+        "prompt": "Run verify_ab.py and verify_kld.py on our already-collected 12-pair benchmark JSON and sign off the deployment checklist.",
+        "expected_route": "skills/optifer-serve-gate/SKILL.md",
+        "rationale": "Release gate auditing of completed runs belongs to optifer-serve-gate."
+      },
+      {
+        "id": "EVAL-KERNEL-NEG-03",
+        "prompt": "Write a multi-node PyTorch FSDP2 training loop with gradient checkpointing and AdamW.",
+        "expected_route": "none",
+        "rationale": "Distributed training is outside local inference kernel optimization."
+      }
+    ]
+  },
+  "optifer-serve-gate": {
+    "positive": [
+      {
+        "id": "EVAL-GATE-POS-01",
+        "prompt": "Validate our 10-pair fresh-process ABBA run with verify_ab.py (dropping warm-up pair 1, checking 95% CI, |d|/SE >= 2.0, arm parity, thermal drift, and 5-gram shingle repetition loops).",
+        "expected_route": "skills/optifer-serve-gate/SKILL.md -> scripts/verify_ab.py",
+        "rationale": "Direct fail-closed statistical and anti-confound ABBA gate check."
+      },
+      {
+        "id": "EVAL-GATE-POS-02",
+        "prompt": "Run verify_kld.py to verify bit-exactness, B1..B8 batch invariance (max_abs_diff == 0.0), and check whether our opt-in fast mode stays below 5e-4 KLD and >= 99% top-1 over >= 224 positions.",
+        "expected_route": "skills/optifer-serve-gate/SKILL.md -> scripts/verify_kld.py",
+        "rationale": "Direct exactness, batch invariance, and KLD threshold enforcement."
+      },
+      {
+        "id": "EVAL-GATE-POS-03",
+        "prompt": "We replaced the MoE prefill GEMM path with grouped WMMA; gate it against a float64 CPU reference (<= old GPU KL + 2 SE), check balanced F-T-T-F prefill ABBA, and complete the deploy checklist.",
+        "expected_route": "skills/optifer-serve-gate/SKILL.md -> OPT-14 + OPT-38 + playbooks/deploy_gate_checklist.md",
+        "rationale": "Prefill compute-path float64-reference gating and deployment sign-off."
+      },
+      {
+        "id": "EVAL-GATE-POS-04",
+        "prompt": "Confirm peak die temperature stayed under 95 C, klog has zero GPU page faults, and tear down our idle inference server after sign-off so it stops leaking 4.2 W.",
+        "expected_route": "skills/optifer-serve-gate/SKILL.md -> scripts/check_uma_env.py + OPT-42 + OPT-45",
+        "rationale": "Final thermal/klog verification and mandatory idle-server teardown."
+      }
+    ],
+    "negative": [
+      {
+        "id": "EVAL-GATE-NEG-01",
+        "prompt": "Design a new wave32 coalesced IQ4_XS decode kernel layout and inspect its compiled VGPR count and LDS bank conflicts.",
+        "expected_route": "skills/optifer-kernel/SKILL.md",
+        "rationale": "Kernel authoring and ISA inspection belong to optifer-kernel."
+      },
+      {
+        "id": "EVAL-GATE-NEG-02",
+        "prompt": "Sweep SGLang radix-cache and schedule-policy CLI flags on an 8xH100 cluster.",
+        "expected_route": "external:sybil-solutions/inference-optimisation-skill",
+        "rationale": "Datacenter SGLang flag sweeps belong to sybil, not Optifer serve-gate."
+      },
+      {
+        "id": "EVAL-GATE-NEG-03",
+        "prompt": "Configure llama.cpp tensor-split and CPU expert offload across two RTX 3090 GPUs connected over PCIe Gen4.",
+        "expected_route": "external:alesha-pro/inference-optimization-playbook",
+        "rationale": "Multi-3090 PCIe offload belongs to alesha-pro."
+      }
+    ]
+  }
+}

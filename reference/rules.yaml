@@ -1,0 +1,587 @@
+# Canonical Normative Rule Cards for Cold-Serve Optifer v2 (Single Source of Truth)
+# 56 rules (OPT-01..OPT-56) across core/01..08 (T1:UNIV) and hardware/ (T2:HW_DIFF).
+# Every rule links to verified non-retracted facts.jsonl or dead_ends.jsonl IDs and has a concrete wrong_if falsifier.
+
+# --- core/01_hardware_ceilings.md (OPT-01..OPT-05) ---
+
+- id: OPT-01
+  title: Derive paper memory peak from bus arithmetic and name the denominator in every percentage
+  tier: T1:UNIV
+  scope: [any]
+  doc_path: core/01_hardware_ceilings.md
+  rule: Compute theoretical DRAM bandwidth from bus width times transfer rate, verify it with a tuned pure-read probe, and state the exact denominator (paper peak vs measured pure-read) in the same sentence as every percentage of peak; never use a rounded 99% line or interconnect figure as memory bandwidth.
+  wrong_if: Hardware memory bandwidth is dynamically throttled below nominal transfer rate under sustained load, in which case quote both paper peak and sustained measured pure-read explicitly.
+  evidence_ids: [PEAK-paper, PEAK-99line, DEAD-06]
+  gate_ref: scripts/ceiling_calc.py
+
+- id: OPT-02
+  title: Calibrate a tuned zero-math pure-read twin before diagnosing any kernel
+  tier: T1:UNIV
+  scope: [any]
+  doc_path: core/01_hardware_ceilings.md
+  rule: Measure a wide-vector, cache-defeating pure-read kernel (XORing every loaded word so the compiler keeps all loads) at the exact target tensor size and rotation before tuning compute kernels; never use a naive read loop as your machine ceiling.
+  wrong_if: The workload is strictly compute-bound (arithmetic intensity well above the measured chip ridge point).
+  evidence_ids: [PK-naive, N01, DEAD-05]
+  gate_ref: scripts/ceiling_calc.py
+
+- id: OPT-03
+  title: Sweep working-set sizes to map every cache tier and measure launch-size ceilings
+  tier: T1:UNIV
+  scope: [any]
+  doc_path: core/01_hardware_ceilings.md
+  rule: Sweep pure-read buffer sizes from L1 through last-level cache into main DRAM and measure per-launch bandwidth vs transfer size plus empty-launch overhead; if a single launch's byte size cannot hit target bandwidth with zero math, fix launch geometry or fusion rather than inner-loop instructions.
+  wrong_if: Every served kernel transfers > 64 MB per launch and launch latency is < 0.5% of step duration.
+  evidence_ids: [PK-cache, N10, N12]
+  gate_ref: scripts/ceiling_calc.py
+
+- id: OPT-04
+  title: Price matrix and vector instructions empirically on target silicon before choosing a quant path
+  tier: T1:UNIV
+  scope: [any]
+  doc_path: core/01_hardware_ceilings.md
+  rule: Microbenchmark FP16/BF16/INT8/INT4 matrix rates, vector dot instructions, and shared/local memory bandwidth on the actual hardware before designing quantized kernels; never assume INT8 matrix math runs at 2x FP16 or that matrix units co-issue with vector ALU.
+  wrong_if: Published vendor microarchitecture tables have already been reproduced within 2% by on-device microbenchmarks on the exact driver stack.
+  evidence_ids: [PK-wmma-f16, PK-wmma-iu8, PK-dot4, PK-lds]
+  gate_ref: scripts/ceiling_calc.py
+
+- id: OPT-05
+  title: Account for active expert union, KV codec bytes, and power domains in every roofline model
+  tier: T1:UNIV
+  scope: [any, moe, kv_codec, energy_thermal]
+  doc_path: core/01_hardware_ceilings.md
+  rule: Include active-expert union scaling across verify rows for MoE models, exact hybrid-layer KV bytes per token, and explicit power-domain labels (GPU-only vs whole-package vs wall) in every roofline and efficiency calculation.
+  wrong_if: Model is a uniform dense transformer with FP16 KV and no speculative verify batching, where single-token dense weight bytes suffice.
+  evidence_ids: [PEAK-watts-domain, RAM-hybrid, W-inkling-route-overlap-1123]
+  gate_ref: scripts/ceiling_calc.py
+
+# --- core/02_measurement_and_ab.md (OPT-06..OPT-11) ---
+
+- id: OPT-06
+  title: Run fresh-process ABBA or ctl-cand-ctl pairs with warm-up pair 1 dropped
+  tier: T1:UNIV
+  scope: [any]
+  doc_path: core/02_measurement_and_ab.md
+  rule: Evaluate deployable changes using sequential interleaved ABBA (or ctl-cand-ctl) fresh-process runs, drop warm-up position 1 unconditionally, and require at least 9 scored pairs with a 95% paired t-CI excluding zero and |d|/SE >= 2.0 before claiming a speedup.
+  wrong_if: The probe is an internal quick screen explicitly labeled directional (never used for deployment or public claims).
+  evidence_ids: [METHOD-abba, METHOD-noise, DEAD-07]
+  gate_ref: scripts/verify_ab.py
+
+- id: OPT-07
+  title: Audit full binary, flag, and environment parity between arms before scoring
+  tier: T1:UNIV
+  scope: [any]
+  doc_path: core/02_measurement_and_ab.md
+  rule: Record and diff the exact binary hash, CLI flags, and environment variables of control and candidate arms; reject any A/B whose arms differ by anything outside the single declared lever.
+  wrong_if: Never waive arm parity; undeclared arm differences invalidate causal attribution unconditionally.
+  evidence_ids: [METHOD-abba, DEAD-08]
+  gate_ref: scripts/verify_ab.py
+
+- id: OPT-08
+  title: Measure direct first-vs-last end-to-end A/B and never multiply chained micro-gains
+  tier: T1:UNIV
+  scope: [any]
+  doc_path: core/02_measurement_and_ab.md
+  rule: Quote cumulative speedups only from a direct end-to-end A/B between the original baseline and final candidate on identical prompts; never multiply sequential step percentages or extrapolate microbench gains directly into served throughput.
+  wrong_if: All components are strictly non-overlapping serialized stages proven zero-coupling by removal screening.
+  evidence_ids: [METHOD-abba, W-g1-noserved, DEAD-11]
+  gate_ref: scripts/verify_ab.py
+
+- id: OPT-09
+  title: Enforce quiet-box isolation and score host-sync levers on step period
+  tier: T1:UNIV
+  scope: [any, uma]
+  doc_path: core/02_measurement_and_ab.md
+  rule: Pause background CPU/disk/agent workloads during timed GPU A/B runs, monitor temperature and clock drift inside each arm, and score host-loop or synchronization levers on full step period rather than inner forward duration.
+  wrong_if: Hardware provides strict hardware-enforced QoS partitioning with zero shared DRAM bus, cache, or package-TDP coupling.
+  evidence_ids: [METHOD-hook-noise, W-w5gate-1128, HOST-gaps]
+  gate_ref: scripts/verify_ab.py
+
+- id: OPT-10
+  title: Reject zero-sample metrics as tool failures and check shingle repetition loops
+  tier: T1:UNIV
+  scope: [any]
+  doc_path: core/02_measurement_and_ab.md
+  rule: Treat n=0 metric slices, NaN/Inf telemetry, or non-finite timestamps as hard FAIL tool errors rather than passes, and run automated n-gram shingle loop checks on decoded arm outputs to prevent degenerate repetition loops from inflating tok/s.
+  wrong_if: Never treat missing or non-finite telemetry as a passing benchmark.
+  evidence_ids: [METHOD-noise, METHOD-abba]
+  gate_ref: scripts/verify_ab.py
+
+- id: OPT-11
+  title: Match benchmark suite to question type and never judge drafters on raw WikiText
+  tier: T1:UNIV
+  scope: [any, spec_decode]
+  doc_path: core/02_measurement_and_ab.md
+  rule: "Name the question class before choosing a suite: use WikiText for PPL/KLD quality, identical-prompt ABBA for kernel decode speed, and multi-category chat suites (e.g. Spec-Bench >= 5 prompts x 3 runs) plus long-context prompts for speculative drafter speed; never evaluate a chat drafter on raw continuation prose or repeated text."
+  wrong_if: The target production workload itself consists exclusively of verbatim document continuation without chat formatting.
+  evidence_ids: [W-dsc-window-repeat-1124, W-specbench-t6-1125, DEAD-39]
+  gate_ref: scripts/verify_ab.py
+
+# --- core/03_exactness_and_kld_gates.md (OPT-12..OPT-16) ---
+
+- id: OPT-12
+  title: Keep default serving bit-exact and isolate lossy speed levers behind explicit opt-in flags
+  tier: T1:UNIV
+  scope: [any]
+  doc_path: core/03_exactness_and_kld_gates.md
+  rule: Ship only bitwise-reproducible or permutation-identical optimizations enabled by default; any lever that alters logits or greedy token IDs must stay opt-in behind an explicit fast-mode flag that prints its measured KLD and top-1 delta at startup.
+  wrong_if: The user explicitly opts into a documented lossy fast preset and accepts the printed KLD/task-accuracy trade-off.
+  evidence_ids: [SD-exact-scope, SD-fastmode, N85, DEAD-16]
+  gate_ref: scripts/verify_kld.py
+
+- id: OPT-13
+  title: Enforce KLD < 5e-4 and top-1 >= 99% across >= 224 positions and depth with zero NaN tolerance
+  tier: T1:UNIV
+  scope: [any, kv_codec]
+  doc_path: core/03_exactness_and_kld_gates.md
+  rule: Gate non-bit-exact candidates against KL(ref || cand) < 5e-4 and top-1 agreement >= 99% over at least 224 positions (and >= 512 positions at deep context for KV codecs), failing closed on any NaN/Inf or n=0 input.
+  wrong_if: Evaluating intentional distribution-shifting methods (such as contrastive decoding) where task benchmark accuracy replaces KL similarity.
+  evidence_ids: [SD-kld-cluster, N40, N41, W-qual-kld3-1124]
+  gate_ref: scripts/verify_kld.py
+
+- id: OPT-14
+  title: Gate new GPU compute paths against a float64 CPU reference rather than two GPU paths alone
+  tier: T1:UNIV
+  scope: [any]
+  doc_path: core/03_exactness_and_kld_gates.md
+  rule: When replacing a major GPU compute path (such as prefill GEMM), measure KL(fp64_ref || new_gpu) <= KL(fp64_ref || old_gpu) + 2 SE rather than gating new GPU vs old GPU at a fixed 5e-4 threshold, so rounding improvements are not falsely rejected.
+  wrong_if: Candidate and baseline execute strictly identical arithmetic operations and only permute memory layout (where memcmp == 0 suffices).
+  evidence_ids: [W-kldsrc-1123, W-kld-region2-1124, METHOD-kld-paired]
+  gate_ref: scripts/verify_kld.py
+
+- id: OPT-15
+  title: Preserve width-independent batch invariance by keeping kernel selection invariant across B1..B8
+  tier: T1:UNIV
+  scope: [any, spec_decode]
+  doc_path: core/03_exactness_and_kld_gates.md
+  rule: Audit every dispatch table and split-K reduction plan across batch widths B1, B4, and B8 so kernel geometry selection does not flip with batch size; verify batch invariance (max abs logit diff == 0.0 across widths) before claiming exact verify.
+  wrong_if: Engine explicitly documents width-dependent non-determinism and runs under opt-in non-exact mode.
+  evidence_ids: [SD-b7, SD-binv-not-arith, SD-fix-status, DEAD-23]
+  gate_ref: scripts/verify_kld.py
+
+- id: OPT-16
+  title: Verify signed-zero (-0.0) and FP16 contraction ISA stability on fused decode tails
+  tier: T1:UNIV
+  scope: [any]
+  doc_path: core/03_exactness_and_kld_gates.md
+  rule: Test bit-exact kernel claims with negative-zero inputs (e.g., FP8 byte 0x80) and inspect compiled ISA around multiply-plus-fptrunc tails; keep identical basic-block shapes via compile-time dispatch (if constexpr) rather than runtime branches that alter FMA contraction.
+  wrong_if: Target ISA and compiler guarantees strict IEEE-754 single-rounding preservation across branch layouts verified by bitwise kernel tests.
+  evidence_ids: [W-f16mix-block-1124, W-fp8negzero-1125, KV-carrybug]
+  gate_ref: scripts/verify_kld.py
+
+# --- core/04_memory_bound_decode.md (OPT-17..OPT-23) ---
+
+- id: OPT-17
+  title: Compute launch-geometry last-round fill before tuning any inner kernel loop
+  tier: T1:UNIV
+  scope: [any]
+  doc_path: core/04_memory_bound_decode.md
+  rule: Divide total workgroups by resident workgroup slots and compute last-round fill before touching inner-loop prefetch or unrolling; a 3.4-round launch caps a memory-bound kernel near 85% regardless of inner-loop tuning.
+  wrong_if: Total workgroups exceed 20x resident GPU slots so tail-wave quantization is under 3%.
+  evidence_ids: [ATT-cap10, N10, W-mixspeed-s123-1125]
+  gate_ref: scripts/ceiling_calc.py
+
+- id: OPT-18
+  title: Optimize load-stream coalescing and load-time weight repacking (SN) first
+  tier: T1:UNIV
+  scope: [any]
+  doc_path: core/04_memory_bound_decode.md
+  rule: Repack quantized weights at load time into a hardware-native coalesced layout (SN, pure permutation with zero extra bytes) before rewriting arithmetic; coalesced 32-row interleaving lifts quantized GEMV bandwidth from ~150 GB/s into the 210-232 GB/s band bit-exact.
+  wrong_if: Target memory controller achieves >= 90% peak bandwidth on the stock file layout across all served shapes and widths.
+  evidence_ids: [W-interleave, N27, W-q4k-reversal]
+  gate_ref: scripts/ceiling_calc.py
+
+- id: OPT-19
+  title: Profile the served kernel and screen small-kernel savings by removal before fusing
+  tier: T1:UNIV
+  scope: [any]
+  doc_path: core/04_memory_bound_decode.md
+  rule: Profile the actual served binary rather than a standalone microbench twin, and price candidate small-kernel optimizations by additive or removal screening in the served slot; never assume launch-count reduction cuts end-to-end latency.
+  wrong_if: Small kernel is proven by event timing to occupy > 5% of end-to-end step period with zero DRAM overlap.
+  evidence_ids: [HOST-fuse-null, W-n8-skipscreen, METHOD-probe-double, DEAD-10]
+  gate_ref: scripts/verify_ab.py
+
+- id: OPT-20
+  title: Check VGPR, LDS, and scalar-cache limits before timing unrolled or fused decode kernels
+  tier: T1:UNIV
+  scope: [any]
+  doc_path: core/04_memory_bound_decode.md
+  rule: Inspect compiled VGPR counts, scratch spills, LDS-capped wave residency, and scalar-cache request load before benchmarking kernel variants; never fuse stages with mismatched register budgets into one launch or unroll past the occupancy cliff.
+  wrong_if: Kernel runs strictly compute-bound at full wave occupancy with zero scratch spills and negligible scalar-cache traffic.
+  evidence_ids: [W-mixspeed-s123-1125, W-scalar-cache, W-w5gate-1128, DEAD-12, DEAD-15]
+  gate_ref: scripts/ceiling_calc.py
+
+- id: OPT-21
+  title: Choose the smallest weight quantization whose kernel reaches >= 82% of peak bandwidth
+  tier: T1:UNIV
+  scope: [any, moe, dense_hybrid]
+  doc_path: core/04_memory_bound_decode.md
+  rule: Measure realized GB/s per (format, shape, width) on the target chip first, then pick the smallest weight format whose served kernel hits >= 82% of peak DRAM bandwidth; preserve native shipped quantized expert formats (e.g., NVFP4/MXFP8) instead of re-quantizing them.
+  wrong_if: Model exceeds available unified memory or VRAM at the >= 82% format, forcing a tighter format to avoid host-swap thrash.
+  evidence_ids: [N27, W-apex, W-shares]
+  gate_ref: scripts/ceiling_calc.py
+
+- id: OPT-22
+  title: Avoid DRAM-zero-sum side-stream overlap and account for cross-stream system fences
+  tier: T1:UNIV
+  scope: [any, uma]
+  doc_path: core/04_memory_bound_decode.md
+  rule: Before moving a kernel onto a side stream to fill an idle gap, identify who currently owns the memory bus; on a single DRAM bus, overlapping two bandwidth-bound kernels is zero-sum, and cross-stream system fences add multi-hundred-microsecond overhead.
+  wrong_if: Side-stream kernel is purely compute/LDS-bound with negligible DRAM traffic executing inside a measured memory-idle window.
+  evidence_ids: [W-g1-noserved, W-hwqueue, W-forkevt, DEAD-11]
+  gate_ref: scripts/verify_ab.py
+
+- id: OPT-23
+  title: Eliminate unnecessary weight-precision bloat in small per-token controllers before complex fusion
+  tier: T1:UNIV
+  scope: [any, moe]
+  doc_path: core/04_memory_bound_decode.md
+  rule: Audit small per-token controller and gate tensors for exact lower-precision representations (e.g., F32 tensors whose values are 100% BF16-exact) and halve their memory traffic bit-exact rather than forcing cross-workgroup fusion across global dependencies.
+  wrong_if: Controller weights require full FP32 mantissa bits (verified bit-exact check fails) or total controller bytes are < 1% of per-token DRAM reads.
+  evidence_ids: [W-fuse0-bf16-1125, DEAD-14]
+  gate_ref: scripts/verify_kld.py
+
+# --- core/05_attention_and_kv_codecs.md (OPT-24..OPT-29) ---
+
+- id: OPT-24
+  title: Benchmark attention readers across both row counts (B1 and B8) and multiple context depths
+  tier: T1:UNIV
+  scope: [any, kv_codec]
+  doc_path: core/05_attention_and_kv_codecs.md
+  rule: Report attention efficiency (% of DRAM peak and ms/round) at both B1 and B8 across at least two context depths (e.g., 8K and 32K/65K); compressed-KV attention efficiency collapses with verify row count and depth-scaled instruction latency.
+  wrong_if: Deployment never serves speculative verify (B > 1) and caps maximum context below 2K tokens.
+  evidence_ids: [ATT-prof, ATT-ridge, ATT-others, W-t6reader-asm-1124]
+  gate_ref: scripts/ceiling_calc.py
+
+- id: OPT-25
+  title: Price compressed-KV reader optimizations by instruction latency and LDS occupancy, not bytes alone
+  tier: T1:UNIV
+  scope: [any, kv_codec]
+  doc_path: core/05_attention_and_kv_codecs.md
+  rule: When a Hadamard-rotated KV decode reader (turbo4/5/6) runs well below DRAM peak (44-65 GB/s), optimize LDS footprint per CTA to unlock full wave occupancy and cut VALU/permute instruction count rather than chasing byte alignment already at 100% coalescing.
+  wrong_if: Hardware counters show DRAM bus utilization > 85% and wave wait-any stalls < 20%.
+  evidence_ids: [ATT-bytes-ok, W-t6reader-asm-1124, W-w5gate-1128, DEAD-17, DEAD-18]
+  gate_ref: scripts/verify_ab.py
+
+- id: OPT-26
+  title: Apply Hadamard-rotated scalar KV compression (turbo6) only after depth KLD validation and list all fast paths
+  tier: T1:UNIV
+  scope: [any, kv_codec]
+  doc_path: core/05_attention_and_kv_codecs.md
+  rule: "Validate rotated KV compression (turbo6: 98 B per 128 values via WHT) over >= 512 positions at served depth before enabling it on a new model family, prioritize K precision over V if asymmetric pools exist, and audit every prefill and speculative fast path that reads the KV cache so none silently fall back."
+  wrong_if: FP16 KV fits comfortably inside the memory pool at maximum target context and concurrency.
+  evidence_ids: [KV-codec, KV-kbits, KV-dense-warning, W-t6-gaps-1124, N46, DEAD-20, DEAD-21]
+  gate_ref: scripts/verify_kld.py
+
+- id: OPT-27
+  title: Decode compressed KV rows once per prefill visit with FP32 softmax state to preserve FP16 prefill speed
+  tier: T1:UNIV
+  scope: [any, kv_codec]
+  doc_path: core/05_attention_and_kv_codecs.md
+  rule: Do not let compressed KV disable fast prefill attention; decode rotated KV blocks once per layer visit into the FP16 prefill kernel with FP32 softmax accumulation across multi-pass windows (> 32K keys) to match FP16 prefill within 2-3.5% bit-exact.
+  wrong_if: Prefill always runs on short prompts (< 1K tokens) where KV read/write is < 2% of TTFT.
+  evidence_ids: [W-t6pf-gpu-1124, W-t6pf2-ab-1125, W-t6reader-gpu2-1124]
+  gate_ref: scripts/verify_kld.py
+
+- id: OPT-28
+  title: Clean last-level cache pollution from recurrent/SSM states with nontemporal writes before tuning preloads
+  tier: T1:UNIV
+  scope: [uma, dense_hybrid]
+  doc_path: core/05_attention_and_kv_codecs.md
+  rule: Use nontemporal (cache-bypassing) loads and stores for large streaming recurrent states (such as GDN state tensors) so dirty cache lines do not stall downstream attention and GEMV readers, and re-screen previously null preload levers after cache hygiene improves.
+  wrong_if: Recurrent state fits entirely inside L2/LLC with high reuse across consecutive layer kernels without evicting active weights.
+  evidence_ids: [W-gdnnt-ab, W-gdnnt-gate, W-gdnnt1-flip-1115, W-mallns-ab]
+  gate_ref: scripts/verify_ab.py
+
+- id: OPT-29
+  title: Reject oversized single-user split-K KV tiles and avoid unvalidated per-plane slot mixing
+  tier: T1:UNIV
+  scope: [uma, kv_codec]
+  doc_path: core/05_attention_and_kv_codecs.md
+  rule: Keep split-K KV tile sizes balanced to saturate active GPU slots at N=1 rather than enlarging tiles blindly, and avoid mixed K/V bit-widths inside shared aligned slot pools where both planes pay the widest stride.
+  wrong_if: Separate physical K and V pools with independent strides and > 128K context prove positive in ABBA.
+  evidence_ids: [W-n1tile, KV-mixed-planes, DEAD-19, DEAD-20]
+  gate_ref: scripts/verify_ab.py
+
+# --- core/06_speculative_decoding.md (OPT-30..OPT-35) ---
+
+- id: OPT-30
+  title: Model single-bus speculative verify cost including drafter forward, LM head double-read, and MoE expert union
+  tier: T1:UNIV
+  scope: [any, uma, moe, spec_decode]
+  doc_path: core/06_speculative_decoding.md
+  rule: Compute speculative round ceiling from total single-bus bytes per round (drafter forward + target weights + LM head read in both drafter and verify + MoE active-expert union across verify rows) divided by expected accepted tokens + 1; require real multi-row verify kernels before enabling MoE drafting.
+  wrong_if: Target and drafter run on physically separate GPUs with independent memory buses.
+  evidence_ids: [HOST-lmhead, W-inkling-route-overlap-1123, W-mrv-plan-1125, DEAD-27]
+  gate_ref: scripts/ceiling_calc.py
+
+- id: OPT-31
+  title: Measure speculative acceptance per content class and at long context depth before shipping
+  tier: T1:UNIV
+  scope: [any, spec_decode]
+  doc_path: core/06_speculative_decoding.md
+  rule: Evaluate speculative decoding across prose, code, and JSON content classes AND at served long-context depth (e.g., 16K-32K), because acceptance falls with depth and each verify row re-pays context attention; never deploy from short-prompt Spec-Bench alone.
+  wrong_if: Serving context is strictly bounded below 2K tokens for all production traffic.
+  evidence_ids: [SD-accept, SD-depth, SD-ceiling-clip, W-dfl2-long-mix-1126, DEAD-28]
+  gate_ref: scripts/verify_ab.py
+
+- id: OPT-32
+  title: Refit adaptive draft-or-not cost gates on the target chip and keep exact width defaults
+  tier: T1:UNIV
+  scope: [any, uma, spec_decode]
+  doc_path: core/06_speculative_decoding.md
+  rule: Fit cost-gated draft controllers using measured single-row vs N-row verify timings on the exact deployment chip (never port discrete-GPU constants to UMA), and preserve width-7 exact defaults unless adaptive width preserves bit-exact batch invariance.
+  wrong_if: Target hardware shares identical verify-to-plain latency ratios across widths as the reference calibration chip.
+  evidence_ids: [SD-cap, SD-policy, W-sweep-dspark-prose-1124, DEAD-25, DEAD-29]
+  gate_ref: scripts/ceiling_calc.py
+
+- id: OPT-33
+  title: Optimize drafter GEMMs and attention kernels directly without quantizing drafter activations lossily
+  tier: T1:UNIV
+  scope: [any, spec_decode]
+  doc_path: core/06_speculative_decoding.md
+  rule: Measure drafter propose latency against its weight-byte floor and replace slow library calls with native dot-product/planar N-row kernels (bit-exact target output); reject lossy 4-bit drafter activations when acceptance loss outweighs sub-millisecond propose savings.
+  wrong_if: Quantization-aware drafter training keeps acceptance loss below 0.3% across prose, code, and JSON.
+  evidence_ids: [W-w5draft-sudot4-1128, W-dsc-deploy-1117, W-dact4-flip-1116, DEAD-26]
+  gate_ref: scripts/verify_ab.py
+
+- id: OPT-34
+  title: Restrict prompt-lookup speculative routes to exact-match verification only
+  tier: T1:UNIV
+  scope: [any, spec_decode]
+  doc_path: core/06_speculative_decoding.md
+  rule: Allow prompt-lookup speculative drafting only when it guarantees bit-identical greedy token IDs against the target path; never ship non-exact lookup heuristics as default fast mode without full multi-prompt long-context KLD and ABBA proof.
+  wrong_if: User explicitly requests a lossy draft mode and accepts documented long-context KLD divergence.
+  evidence_ids: [SD-lookup, SD-lookup-quality, SD-fastmode, DEAD-24]
+  gate_ref: scripts/verify_kld.py
+
+- id: OPT-35
+  title: Do not cap MoE verify expert unions lossily when natural window overlap already bounds active experts
+  tier: T1:UNIV
+  scope: [moe, spec_decode]
+  doc_path: core/06_speculative_decoding.md
+  rule: Measure real unique-expert counts per speculative window on live prompts before implementing lossy MoE expert-budget caps; when natural token overlap keeps unique experts near the cap, exact verify beats lossy capping on both tok/s and accuracy.
+  wrong_if: Very wide speculative windows (>= 8 rows) exhibit near-uniform random routing with > 40 unique experts per layer.
+  evidence_ids: [W-s2fix-ab-1127, W-inkling-route-overlap-1123, DEAD-30]
+  gate_ref: scripts/verify_ab.py
+
+# --- core/07_compute_bound_prefill.md (OPT-36..OPT-40) ---
+
+- id: OPT-36
+  title: Re-measure stage shares after every prefill matmul win and anchor efficiency to named FLOP peaks
+  tier: T1:UNIV
+  scope: [any]
+  doc_path: core/07_compute_bound_prefill.md
+  rule: Treat prefill as matrix-unit compute-bound, quote TFLOPS efficiency against an explicitly named paper or measured peak, and re-profile stage shares (experts, dense GEMM, recurrent layers, loop controllers, attention) after every matmul optimization as downstream stages expand.
+  wrong_if: Prompt length is tiny (< 16 tokens) where prefill behaves as a memory-bound decode batch.
+  evidence_ids: [PF-peak, PF-gemm-eff, GDN-share, W-pfprof-4k-1125]
+  gate_ref: scripts/ceiling_calc.py
+
+- id: OPT-37
+  title: Use expert-sorted grouped FP16/WMMA GEMMs and custom register-resident dense kernels for MoE prefill
+  tier: T1:UNIV
+  scope: [any, moe]
+  doc_path: core/07_compute_bound_prefill.md
+  rule: Replace per-token decode-style expert calls during MoE prefill with expert-sorted grouped WMMA GEMMs and register-resident quantized dense kernels, gating each replacement against the float64 CPU reference and end-to-end balanced-order A/B runs.
+  wrong_if: Prefill batch size M < 16 where sorting and padding overhead exceeds grouped matrix-unit gains.
+  evidence_ids: [W-pfprof-4k-1125, W-w6pf-deploy-1128, W-w6d-deploy-1128]
+  gate_ref: scripts/verify_kld.py
+
+- id: OPT-38
+  title: Balance prefill A/B arm order and rank levers on end-to-end wall time, not serialized kernel sums
+  tier: T1:UNIV
+  scope: [any]
+  doc_path: core/07_compute_bound_prefill.md
+  rule: Evaluate long-prompt prefill changes using balanced fresh-load ABBA order (e.g., F-T-T-F) because later arms drift 5-11% slower thermally, and rank prefill levers by end-to-end tok/s rather than serialized single-kernel speedups.
+  wrong_if: Active liquid cooling holds die temperature within 1 C across 20 consecutive prefill runs verified by telemetry.
+  evidence_ids: [W-t6pf2-ab-1125, METHOD-abba]
+  gate_ref: scripts/verify_ab.py
+
+- id: OPT-39
+  title: Gate heterogeneous NPU/accelerator prefill splits on BF16 quality, memlock init, and job-overhead threshold
+  tier: T1:UNIV
+  scope: [uma]
+  doc_path: core/07_compute_bound_prefill.md
+  rule: Offload prefill GEMM rows to an on-die NPU/accelerator only at M >= 2048 where fixed ~2.4 ms dispatch overhead amortizes, use BF16 (never per-token INT8 RTN), verify the init log and unlimited memlock limit so runs never silently fall back to GPU-only, and zero output buffers against races.
+  wrong_if: On-die accelerator supports calibrated FP8/BF16 with < 0.2 ms dispatch latency and passes KLD < 5e-4 at smaller M.
+  evidence_ids: [PF-npu-what, PF-npu-int8, W-user-unit-memlock-1123, DEAD-32]
+  gate_ref: scripts/verify_kld.py
+
+- id: OPT-40
+  title: Do not force top fabric clocks or non-exact recurrence splits during shared-TDP prefill
+  tier: T1:UNIV
+  scope: [uma, dense_hybrid]
+  doc_path: core/07_compute_bound_prefill.md
+  rule: Never force maximum fabric clock during shared-TDP prefill (power redistribution steals GPU core clock and triggers ring timeouts), and keep chunked non-exact GDN recurrence splits opt-in while dropping slower bit-exact splits.
+  wrong_if: Discrete workstation hardware decouples memory-fabric and compute-core power rails completely.
+  evidence_ids: [PF-clock, GDN-split, GDN-chunk, DEAD-31, DEAD-33]
+  gate_ref: scripts/verify_ab.py
+
+# --- core/08_serving_energy_and_thermals.md (OPT-41..OPT-46) ---
+
+- id: OPT-41
+  title: Size unified-memory headroom with the empirical residency formula, never cgroups or MemAvailable drops alone
+  tier: T1:UNIV
+  scope: [uma]
+  doc_path: core/08_serving_energy_and_thermals.md
+  rule: Gate model loads using need = filesize * 1.05 + compute_buffers + drafter + ctx * kv_bytes_per_token against the real GPU/GTT pool cap (aborting if MemAvailable < 0.5 GiB), because Linux cgroup limits exclude device-pooled UMA memory and every memory claim must state both context fill and GPU+CPU totals.
+  wrong_if: Discrete GPU deployment with dedicated VRAM and hard driver OOM boundaries where host cgroups do not mix with VRAM.
+  evidence_ids: [RAM-formula, RAM-hybrid, RAM-cgroup, W-fullfill-262k-1127, DEAD-36]
+  gate_ref: scripts/check_uma_env.py
+
+- id: OPT-42
+  title: Enforce a hard 95 C thermal abort and never undervolt non-ECC unified-memory silicon
+  tier: T1:UNIV
+  scope: [uma, energy_thermal]
+  doc_path: core/08_serving_energy_and_thermals.md
+  rule: Monitor GPU/SoC temperature continuously with caution at 90 C and hard abort at 95 C, and forbid global Curve Optimizer / SMU undervolting on non-ECC unified-memory silicon where 96 C single-bit VA hardware flips cause silent corruption.
+  wrong_if: Server-class hardware provides full end-to-end ECC memory and verified thermal margin > 15 C below Tjmax.
+  evidence_ids: [PWR-noundervolt-1201, PWR-profile-quiet-1202, DEAD-02]
+  gate_ref: scripts/check_uma_env.py
+
+- id: OPT-43
+  title: Prefer Quiet or Balanced power profiles over Performance and keep GPU SCLK on auto for UMA decode
+  tier: T1:UNIV
+  scope: [uma, energy_thermal]
+  doc_path: core/08_serving_energy_and_thermals.md
+  rule: Run sustained unified-memory decode under Quiet/Balanced power profiles with automatic GPU SCLK rather than Performance or manual SCLK pins; bandwidth-bound decode preserves speed while cutting J/tok (~15%), die temperature (~7 C), and avoiding the 96 C thermal cliff.
+  wrong_if: Workload is continuous compute-bound long-prompt prefill on a chassis with ample sustained thermal headroom.
+  evidence_ids: [PWR-profile-quiet-1202, PWR-sclk-pareto-1130, DEAD-01, DEAD-03]
+  gate_ref: scripts/check_uma_env.py
+
+- id: OPT-44
+  title: Replace steep stock fan curves with a flat mid-PWM plateau and an 88 C safety wall
+  tier: T1:UNIV
+  scope: [uma, energy_thermal]
+  doc_path: core/08_serving_energy_and_thermals.md
+  rule: After verifying EC sensor coupling to GPU heat, use a flat mid-PWM fan plateau (e.g., 55% across 55-82 C with a 100% safety wall at 88 C) instead of steep stock curves to eliminate acoustic pumping (-93% RPM variance), lower peak die temperature, and cut J/turn via reduced silicon leakage.
+  wrong_if: Chassis fan controller lacks user-space curve control or already maintains flat RPM variance < 50 RPM under bursty prefill.
+  evidence_ids: [PWR-sensor-ec-1202, PWR-fan-plateau-1202]
+  gate_ref: scripts/check_uma_env.py
+
+- id: OPT-45
+  title: Eliminate host CPU spin-waits via blocking host-GPU sync and tear down idle GPU contexts between sessions
+  tier: T1:UNIV
+  scope: [uma, energy_thermal]
+  doc_path: core/08_serving_energy_and_thermals.md
+  rule: Enable blocking host-GPU synchronization instead of spin-wait polling (e.g., blocking-sync device schedule flags in HIP or CUDA) so spinning CPU cores do not steal shared package TDP from the GPU, and tear down or unload idle inference servers holding open GPU contexts to restore deep sleep states.
+  wrong_if: Dedicated server with separate CPU/GPU power budgets and strict sub-10 ms cold-start SLA requiring hot residency.
+  evidence_ids: [PWR-blocksync-1130, PWR-idle-leak-1202, DEAD-37]
+  gate_ref: scripts/check_uma_env.py
+
+- id: OPT-46
+  title: Prevent clean-exit stdio deadlocks and NVMe APST wake stalls in served loops
+  tier: T1:UNIV
+  scope: [any, uma]
+  doc_path: core/08_serving_energy_and_thermals.md
+  rule: Never terminate a server holding a blocking stdin reader via exit() or fflush(NULL) (flush stdout/stderr and call _Exit()), avoid direct DMA H2D from file-backed GGUF mmaps under memory pressure, and bound NVMe APST latency tolerance if embedding reads wake the SSD mid-step.
+  wrong_if: Server uses fully non-blocking I/O without stdin reader threads and stores all embeddings resident in GPU/RAM.
+  evidence_ids: [W-prexit-1125, HOST-mmap-h2d-1122, W-apst-cap-step, W-embbuf-wake, DEAD-35, DEAD-38]
+  gate_ref: scripts/check_uma_env.py
+
+# --- hardware/amd_rdna35_uma.md (OPT-47..OPT-50) ---
+
+- id: OPT-47
+  title: Use AMD_SERIALIZE_KERNEL=3 for per-kernel profiling and account for RDNA 3.5 WMMA non-co-issue
+  tier: T2:HW_DIFF
+  scope: [uma, amd_rdna35_uma]
+  doc_path: hardware/amd_rdna35_uma.md
+  rule: On AMD RDNA 3.5 (gfx1151 / ROCm), never read raw unserialized rocprofv3 kernel timestamps as standalone durations or gap budgets; profile with AMD_SERIALIZE_KERNEL=3 plus in-round removal screening, and design kernels knowing WMMA does not co-issue with VALU.
+  wrong_if: Future ROCm/hardware profiler emits verified non-overlapping wave-issue timestamps and co-issuing matrix pipelines.
+  evidence_ids: [METHOD-rocprof-overlap, ATT-wmma-noco, HOST-trace-unusable, DEAD-09]
+  gate_ref: scripts/verify_ab.py
+
+- id: OPT-48
+  title: Keep AMD_DIRECT_DISPATCH=1 on gfx1151 despite the ROCm AsyncEventsLoop host spinner
+  tier: T2:HW_DIFF
+  scope: [uma, amd_rdna35_uma, energy_thermal]
+  doc_path: hardware/amd_rdna35_uma.md
+  rule: Detect ROCm's Runtime::AsyncEventsLoop (~95% CPU spinner, wchan=0) via preflight checks, but NEVER work around it with AMD_DIRECT_DISPATCH=0 (which loses -15.6% tok/s, worsens J/tok +16.8%, and breaks T=0 repeatability); keep AMD_DIRECT_DISPATCH=1 until ROCclr fixes ActiveSignal.
+  wrong_if: Upstream ROCclr releases a patched ActiveSignal path verified in balanced ABBA to eliminate CPU spin with >= 0% tok/s and 100% T=0 parity.
+  evidence_ids: [PWR-hsa-spinner-1202, PWR-direct-dispatch-neg-1202, DEAD-04]
+  gate_ref: scripts/check_uma_env.py
+
+- id: OPT-49
+  title: Use native __builtin_amdgcn_sudot4 on gfx1151 and disable unstable VMM work-set offset mappings
+  tier: T2:HW_DIFF
+  scope: [uma, amd_rdna35_uma]
+  doc_path: hardware/amd_rdna35_uma.md
+  rule: Compile INT8/mixed-sign 4-way dot products on gfx1151 with __builtin_amdgcn_sudot4 (16 waves/SIMD, 0 spills) rather than unsupported sdot4, and avoid ROCm 7.2.4 VMM second-offset work-set mappings (MEMTRIM bit 0x04) that trigger intermittent load-time GPU page faults.
+  wrong_if: Newer gfx1151 compiler/ROCm driver adds native sdot4 support and passes 100/100 clean VMM offset load tests with klog=0.
+  evidence_ids: [W-w5draft-sudot4-1128, W-loadfault-bit-1124, DEAD-34]
+  gate_ref: scripts/verify_kld.py
+
+- id: OPT-50
+  title: Size gfx1151 LDS footprints for true WGP wave residency and respect 32 MB MALL and CCD topology
+  tier: T2:HW_DIFF
+  scope: [uma, amd_rdna35_uma]
+  doc_path: hardware/amd_rdna35_uma.md
+  rule: Account for LDS-limited WGP wave occupancy (not VGPR count alone), treat the 32 MB MALL as a shared working-set cache requiring nontemporal streaming on dirty recurrent buffers, and map host threads onto the same physical CCD as the amdgpu IRQ rather than splitting L3 domains.
+  wrong_if: Target AMD APU uses a single-CCD monolithic layout or increases per-WGP LDS capacity so occupancy is no longer LDS-bound.
+  evidence_ids: [W-w5gate-1128, PK-cache, PWR-hsa-spinner-1202]
+  gate_ref: scripts/ceiling_calc.py
+
+# --- hardware/apple_silicon_uma.md (OPT-51..OPT-52) ---
+
+- id: OPT-51
+  title: Port roofline math and wave32 kernel structure to Apple Silicon, but re-verify bandwidth and 32 KiB threadgroup limits
+  tier: T2:HW_DIFF
+  scope: [uma, apple_metal_uma]
+  doc_path: hardware/apple_silicon_uma.md
+  rule: Carry universal roofline accounting, ABBA/KLD gates, and SIMD-group width-32 kernel structures to Apple Metal/MLX unchanged, but probe actual memory bandwidth (never quote inter-die interconnect specs as DRAM BW) and halve codebook tables for Metal's ~32 KiB threadgroup memory.
+  wrong_if: Future Apple GPU architecture raises threadgroup memory to >= 64 KiB and exposes explicit GPU clock pinning.
+  evidence_ids: [MAC-specs, MAC-simd, MAC-tgmem, MAC-noclock]
+  gate_ref: scripts/ceiling_calc.py
+
+- id: OPT-52
+  title: Re-check ALU-vs-DRAM balance and refusal/quality gates under Metal quantized KV and speculative decoding
+  tier: T2:HW_DIFF
+  scope: [uma, apple_metal_uma, kv_codec, spec_decode]
+  doc_path: hardware/apple_silicon_uma.md
+  rule: Do not assume AMD INT8 dot4/dual-issue decode kernels transfer to Apple Silicon (re-check whether 8-row verify becomes FP16 ALU-bound at higher DRAM bandwidth), and never rely on speculative acceptance rate alone as a quality gate when quantizing KV cache on Metal.
+  wrong_if: Apple GPU instruction set adds native high-rate INT8 dot instructions and full-depth KLD validation confirms < 5e-4 drift.
+  evidence_ids: [MAC-noint8, MAC-alubound, MAC-accept-not-gate, ATT-metal-shape]
+  gate_ref: scripts/verify_kld.py
+
+# --- hardware/discrete_nvidia_cuda.md (OPT-53..OPT-54) ---
+
+- id: OPT-53
+  title: Re-calibrate verify-width and PCIe-offload boundaries when moving between UMA and discrete NVIDIA CUDA
+  tier: T2:HW_DIFF
+  scope: [nvidia_cuda, moe, spec_decode]
+  doc_path: hardware/discrete_nvidia_cuda.md
+  rule: Keep Optifer's roofline, ABBA, and KLD/batch-invariance gates on discrete NVIDIA CUDA, but never share UMA vs discrete-GPU speculative cost-gate constants; for multi-GPU PCIe MoE RAM offload or Hopper single-kernel CUDA tuning, delegate to dedicated CUDA playbooks while retaining Optifer's exactness gates.
+  wrong_if: Discrete GPU uses coherent high-bandwidth NVLink-C2C unified memory with symmetric CPU/GPU bandwidth.
+  evidence_ids: [W-sweep-dspark-prose-1124, DEAD-29]
+  gate_ref: scripts/ceiling_calc.py
+
+- id: OPT-54
+  title: Separate dedicated VRAM accounting from host RAM and keep signed-zero parity tests across CUDA and HIP
+  tier: T2:HW_DIFF
+  scope: [nvidia_cuda, amd_rdna35_uma]
+  doc_path: hardware/discrete_nvidia_cuda.md
+  rule: On discrete CUDA GPUs, enforce VRAM budgets directly via device memory queries rather than UMA GTT formulas, and test FP8/FP16 signed-zero (-0.0) edge cases explicitly when porting kernels between CUDA and HIP because FMA-mix folding differs across backends.
+  wrong_if: Kernels run exclusively on one backend with bit-exact unit test coverage over signed-zero inputs.
+  evidence_ids: [W-fp8negzero-1125, RAM-cgroup]
+  gate_ref: scripts/verify_kld.py
+
+# --- hardware/intel_arc_xpu.md (OPT-55..OPT-56) ---
+
+- id: OPT-55
+  title: Use DRM fdinfo deduplicated residency accounting and ctl-cand-ctl ABBA on Intel Arc XPU/iGPU
+  tier: T2:HW_DIFF
+  scope: [uma, intel_xpu]
+  doc_path: hardware/intel_arc_xpu.md
+  rule: On Intel Arc integrated and discrete XPU systems, apply Optifer's ceiling probe, ctl-cand-ctl warm-up-dropped A/B, and DRM fdinfo unique-buffer residency accounting to prevent hidden shared-memory overcommit, delegating engine flag sweeps to flag-level serving skills.
+  wrong_if: Discrete Intel XPU with isolated local VRAM shows exact agreement between device telemetry and process allocations.
+  evidence_ids: [PEAK-paper, METHOD-abba, RAM-cgroup]
+  gate_ref: scripts/check_uma_env.py
+
+- id: OPT-56
+  title: Enforce Optifer exactness, KLD, and shingle-loop gates on Intel XPU quantized and speculative runs
+  tier: T2:HW_DIFF
+  scope: [intel_xpu, kv_codec, spec_decode]
+  doc_path: hardware/intel_arc_xpu.md
+  rule: Pair any Intel XPU flag or kernel optimization with Optifer's fail-closed exactness/KLD gate (< 5e-4, top-1 >= 99%) and shingle repetition-loop detector before accepting throughput gains on quantized weights, compressed KV, or speculative decoding.
+  wrong_if: Change is verified bit-identical to the reference path across all served prompt lengths and widths.
+  evidence_ids: [SD-kld-cluster, N41, METHOD-abba]
+  gate_ref: scripts/verify_kld.py

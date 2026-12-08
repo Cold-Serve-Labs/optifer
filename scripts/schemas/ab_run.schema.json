@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coldservelabs.com/optifer/schemas/ab_run.schema.json",
+  "title": "Optifer v2 Paired ABBA / ctl-cand-ctl Benchmark Run",
+  "type": "object",
+  "required": [
+    "metric_name",
+    "direction",
+    "order",
+    "pairs"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "metric_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "direction": {
+      "type": "string",
+      "enum": ["lower_is_better", "higher_is_better"]
+    },
+    "order": {
+      "type": "string",
+      "enum": ["ABBA", "BAAB", "ctl-cand-ctl", "interleaved"]
+    },
+    "declared_diff": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "arm_ctl_env": {
+      "type": "object"
+    },
+    "arm_cand_env": {
+      "type": "object"
+    },
+    "pairs": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "required": ["ctl", "cand"],
+        "properties": {
+          "pair_id": { "type": ["integer", "string"] },
+          "ctl": { "type": "number" },
+          "cand": { "type": "number" },
+          "ctl_temp_c": { "type": ["number", "null"] },
+          "cand_temp_c": { "type": ["number", "null"] },
+          "ctl_clock_mhz": { "type": ["number", "null"] },
+          "cand_clock_mhz": { "type": ["number", "null"] },
+          "ctl_text": { "type": ["string", "null"] },
+          "cand_text": { "type": ["string", "null"] }
+        }
+      }
+    }
+  }
+}

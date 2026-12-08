@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coldservelabs.com/optifer/schemas/uma_env.schema.json",
+  "title": "Optifer v2 Linux / UMA Preflight Environment Snapshot",
+  "type": "object",
+  "required": [
+    "mem_total_gib",
+    "mem_available_gib",
+    "temps_c",
+    "threads"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "mem_total_gib": {
+      "type": "number",
+      "minimum": 0.0
+    },
+    "mem_available_gib": {
+      "type": "number",
+      "minimum": 0.0
+    },
+    "gtt_used_gib": {
+      "type": ["number", "null"],
+      "minimum": 0.0
+    },
+    "gtt_total_gib": {
+      "type": ["number", "null"],
+      "minimum": 0.0
+    },
+    "drm_fdinfo_unique_gib": {
+      "type": ["number", "null"],
+      "minimum": 0.0
+    },
+    "power_profile": {
+      "type": ["string", "null"]
+    },
+    "klog_lines": {
+      "type": ["array", "null"],
+      "items": { "type": "string" }
+    },
+    "klog_readable": {
+      "type": ["boolean", "null"]
+    },
+    "temps_c": {
+      "type": "object"
+    },
+    "threads": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "cpu_pct"],
+        "properties": {
+          "pid": { "type": ["integer", "null"] },
+          "tid": { "type": ["integer", "null"] },
+          "name": { "type": "string" },
+          "cpu_pct": { "type": "number" },
+          "state": { "type": ["string", "null"] },
+          "wchan": { "type": ["string", "null"] }
+        }
+      }
+    }
+  }
+}

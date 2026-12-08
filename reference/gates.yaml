@@ -1,0 +1,39 @@
+# Machine-Readable Fail-Closed Acceptance & Measurement Gates for Optifer v2
+# Every threshold is enforced programmatically by scripts/{verify_ab,verify_kld,check_uma_env,ceiling_calc}.py
+
+ab_gate:
+  drop_warmup_pairs: 1
+  min_scored_pairs: 9
+  ci_level: 0.95
+  min_abs_d_over_se: 2.0
+  require_ci_excludes_zero: true
+  max_temp_drift_c: 5.0
+  temp_abort_c: 95.0
+  max_clock_drift_pct: 5.0
+  shingle_n: 5
+  max_shingle_repeat_ratio: 0.25
+  script_ref: scripts/verify_ab.py
+
+kld_gate:
+  max_mean_kld: 0.0005
+  min_top1_agreement: 0.99
+  min_eval_positions: 224
+  exact_requires_bit_identical: true
+  max_batch_invariance_max_abs_diff: 0.0
+  allow_lossy_as_default: false
+  script_ref: scripts/verify_kld.py
+
+uma_thermal_memory_gate:
+  temp_caution_c: 90.0
+  temp_abort_c: 95.0
+  min_available_mem_gib: 0.5
+  max_gpu_pool_fraction: 0.95
+  spinner_cpu_pct_threshold: 85.0
+  require_clean_klog: true
+  script_ref: scripts/check_uma_env.py
+
+roofline_gate:
+  decode_target_bw_efficiency: 0.82
+  stretch_target_bw_efficiency: 0.95
+  min_last_round_fill: 0.85
+  script_ref: scripts/ceiling_calc.py

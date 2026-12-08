@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coldservelabs.com/optifer/schemas/kld_report.schema.json",
+  "title": "Optifer v2 Exactness and KLD Gate Input",
+  "type": "object",
+  "required": [
+    "mode",
+    "n_positions"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "mode": {
+      "type": "string",
+      "enum": ["exact", "kld"]
+    },
+    "n_positions": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "ref_logits": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": { "type": "number" }
+      }
+    },
+    "cand_logits": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": { "type": "number" }
+      }
+    },
+    "b1_logits": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": { "type": "number" }
+      }
+    },
+    "b4_logits": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": { "type": "number" }
+      }
+    },
+    "b8_logits": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": { "type": "number" }
+      }
+    },
+    "ref_token_ids": {
+      "type": "array",
+      "items": { "type": "integer" }
+    },
+    "cand_token_ids": {
+      "type": "array",
+      "items": { "type": "integer" }
+    },
+    "mean_kld": {
+      "type": ["number", "null"]
+    },
+    "top1_agreement": {
+      "type": ["number", "null"]
+    },
+    "max_abs_diff": {
+      "type": ["number", "null"]
+    },
+    "batch_invariance_max_abs_diff": {
+      "type": ["number", "null"]
+    },
+    "speed_mode": {
+      "type": ["string", "null"],
+      "enum": ["default", "exact", "fast", null]
+    },
+    "lossy": {
+      "type": ["boolean", "null"]
+    },
+    "is_default_serving": {
+      "type": ["boolean", "null"]
+    }
+  }
+}

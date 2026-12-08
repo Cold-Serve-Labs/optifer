@@ -1,0 +1,40 @@
+# Dual License Notice — Cold-Serve Labs Optifer
+
+Copyright (c) 2026 Cold-Serve Labs
+
+This repository is dual-licensed by content type so executable code, agent skills, schemas, tests, and embedded code snippets are uniformly reusable under Apache-2.0 while textbook prose, tables, structured ledgers, and figures carry CC-BY-4.0 attribution.
+
+## 1. Executable Code, Agent Skills, Schemas, Tests & Embedded Code Snippets — Apache-2.0
+
+Applies to:
+- `scripts/` (including `scripts/schemas/`), `tests/`
+- `SKILL.md`, `skills/` (all sub-skill definitions and routing evals)
+- All executable code snippets, CLI commands, and configuration blocks (fenced code blocks) embedded inside Markdown documentation files (which may be extracted and reused independently under Apache-2.0 without triggering CC-BY-4.0 obligations on derived software)
+
+Licensed under the **Apache License, Version 2.0** (the "License"); you may not use these files or embedded code snippets except in compliance with the License. The full verbatim text of the Apache License, Version 2.0 is bundled in this repository at:
+
+    LICENSE-APACHE
+
+and is also available at:
+
+    https://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an **"AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND**, either express or implied. See `LICENSE-APACHE` for the specific language governing permissions and limitations under the License.
+
+## 2. Textbook Prose, Playbooks, Reference Ledgers & Figures — CC-BY-4.0
+
+Applies to all non-code documentation prose, diagrams, tables, structured reference ledgers, and figures in this repository:
+- `README.md`, `00_mental_model.md`, `PROMPT.md`, `WRITING_RULES.md`
+- `core/`, `hardware/`, `playbooks/`, `case_studies/`, `ops/`, `reference/`, `queries/`, `assets/`
+
+When a Markdown document listed above contains embedded fenced code snippets, the prose, mathematical exposition, tables, and Mermaid diagrams are licensed under CC-BY-4.0 while the embedded code snippets are separately licensed under Apache-2.0 (`LICENSE-APACHE`).
+
+Licensed under the **Creative Commons Attribution 4.0 International License (CC-BY-4.0)**. Full legal code:
+
+    https://creativecommons.org/licenses/by/4.0/legalcode
+
+Key permissions and conditions (CC-BY-4.0):
+- **Share** — copy and redistribute the material in any medium or format for any purpose, even commercially.
+- **Adapt** — remix, transform, and build upon the material for any purpose, even commercially.
+- **Attribution** — You must give appropriate credit to Cold-Serve Labs, provide a link to the license, and indicate if changes were made, without suggesting endorsement.
+- **No Warranties** — The licensed material is offered as-is and as-available, with no representations or warranties of any kind.

@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coldservelabs.com/optifer/schemas/dead_end.schema.json",
+  "title": "Optifer v2 Measured Dead-End Record",
+  "type": "object",
+  "required": [
+    "id",
+    "lever",
+    "category",
+    "scope",
+    "measured_delta",
+    "why_failed",
+    "revisit_when",
+    "fact_id"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^DEAD-[0-9]{2,3}$"
+    },
+    "lever": {
+      "type": "string",
+      "minLength": 5
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "decode_kernel",
+        "attention_kv",
+        "spec_decode",
+        "prefill",
+        "serving_memory",
+        "energy_thermal",
+        "measurement_retraction"
+      ]
+    },
+    "scope": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "enum": [
+          "any",
+          "uma",
+          "amd_rdna35_uma",
+          "apple_metal_uma",
+          "nvidia_cuda",
+          "intel_xpu",
+          "moe",
+          "dense_hybrid",
+          "spec_decode",
+          "kv_codec",
+          "energy_thermal"
+        ]
+      }
+    },
+    "measured_delta": {
+      "type": "string",
+      "minLength": 4
+    },
+    "why_failed": {
+      "type": "string",
+      "minLength": 10
+    },
+    "revisit_when": {
+      "type": "string",
+      "minLength": 10
+    },
+    "fact_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$"
+    }
+  }
+}

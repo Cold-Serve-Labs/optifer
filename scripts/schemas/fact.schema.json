@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coldservelabs.com/optifer/schemas/fact.schema.json",
+  "title": "Optifer v2 Empirical Fact Record",
+  "type": "object",
+  "required": [
+    "id",
+    "kind",
+    "scope",
+    "strength",
+    "claim",
+    "wrong_if",
+    "source_chapter"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$"
+    },
+    "kind": {
+      "type": "string",
+      "enum": ["measured", "derived", "method", "retraction", "design", "external"]
+    },
+    "scope": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "enum": [
+          "any",
+          "uma",
+          "amd_rdna35_uma",
+          "apple_metal_uma",
+          "nvidia_cuda",
+          "intel_xpu",
+          "moe",
+          "dense_hybrid",
+          "spec_decode",
+          "kv_codec",
+          "energy_thermal"
+        ]
+      }
+    },
+    "strength": {
+      "type": "string",
+      "enum": ["high", "medium", "low", "retracted"]
+    },
+    "claim": {
+      "type": "string",
+      "minLength": 10
+    },
+    "wrong_if": {
+      "type": "string",
+      "minLength": 8
+    },
+    "source_chapter": {
+      "type": "string",
+      "minLength": 5
+    },
+    "date": {
+      "type": ["string", "null"],
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "value": {
+      "type": ["number", "string", "null"]
+    },
+    "unit": {
+      "type": ["string", "null"]
+    },
+    "conditions": {
+      "type": ["string", "null"]
+    },
+    "supersedes": {
+      "type": ["string", "null"]
+    }
+  }
+}
